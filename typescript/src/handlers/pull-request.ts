@@ -492,8 +492,7 @@ function buildDenialComment(
     `This PR was routed to ${routedTo} via ${routing.source}, but the following ` +
     `writes were not performed because the repository's engagement level is too low:\n\n` +
     `${lines.join("\n")}\n\n` +
-    `To allow these actions, raise the engagement level with ` +
-    `\`POST /api/dial/${owner}/${repo}\` (body: \`{ "dialLevel": <1-5>, "updatedBy": "<login>" }\`). ` +
+    `To allow these actions, an authenticated repository administrator must raise the engagement level. ` +
     `Environment caps still apply.`
   );
 }
