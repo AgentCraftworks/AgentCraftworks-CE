@@ -215,6 +215,30 @@ Expected health response:
 }
 ```
 
+### REST API authentication
+
+Set `GH_CE_API_TOKEN` to a strong, randomly generated, whitespace-free secret
+(for example, generate one with `openssl rand -hex 32`). Configure it in the
+service environment, keep it in a secret manager, and distribute it only to
+trusted clients. Docker Compose passes this value from `.env` to the service.
+Clients send it in the `Authorization` header with the `Bearer` scheme,
+followed by a space and the token.
+Use HTTPS outside local development and never commit or log the token.
+
+The shared token grants full read and write access to **all** dial and handoff
+routes; it does not identify a user or restrict access to individual
+repositories. Rotate it by replacing the service secret and updating clients.
+Missing or malformed credentials return 401; an incorrect token returns 403.
+If the token is unset or blank, requests return 401 unless `NODE_ENV` is
+explicitly `development` or `test`. Setting a token requires authentication in
+those environments too. `/health` remains public, and `/api/webhook` continues
+to use its separate webhook signature.
+
+REST requests share an in-memory IP limit of `GH_WEBHOOK_IP_RATE_LIMIT` per
+minute (default 2000), separate from webhook counters. The limit applies per
+process, not across replicas. Behind a reverse proxy, clients may share the
+proxy's IP limit; configure ingress-level limits as appropriate.
+
 ### Option 2: Native Development
 
 ```bash
@@ -276,6 +300,19 @@ azd deploy
 # 6. Deploy TypeScript service only
 azd deploy typescript-api
 ```
+
+For the Azure Container App, store the token as a Key Vault secret and add a
+Container App secret reference using the app's managed identity. Set the
+container environment variable `GH_CE_API_TOKEN` to that secret reference, then
+restart or create a new revision. The identity needs permission to read the
+secret. Provisioning with the current Bicep template does not configure this
+variable and may overwrite the manual setting, so verify and restore it after
+reprovisioning. Until it is configured, production REST requests fail closed.
+The `azd` post-deployment smoke test creates a handoff, so it also needs
+`GH_CE_API_TOKEN` in the environment running `azd`, with the same value as
+the Container App secret. On an initial deployment, configure the Container
+App secret after provisioning, then rerun the smoke test or deployment with
+the token available; the first post-deployment smoke test fails until then.
 
 ### What Gets Deployed
 

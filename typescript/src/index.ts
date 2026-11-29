@@ -9,6 +9,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import dialRouter from "./handlers/autonomy-dial-routes.js";
 import handoffRouter from "./handlers/handoff-api.js";
 import { webhookHandler } from "./handlers/pull-request.js";
+import { requireApiToken } from "./middleware/api-auth.js";
 import { verifyWebhookSignatureMiddleware } from "./middleware/webhook-signature.js";
 import { initHandoffService } from "./services/handoff-service.js";
 import { initContextService } from "./services/context-service.js";
@@ -43,6 +44,15 @@ const ipRateLimiter = rateLimit({
 });
 
 app.use("/api/webhook", ipRateLimiter);
+const apiRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: IP_RATE_LIMIT,
+  standardHeaders: false,
+  legacyHeaders: false,
+  keyGenerator: (req: Request): string =>
+    `ip:${ipKeyGenerator(req.ip ?? "no-ip")}`,
+});
+app.use(["/api/handoffs", "/api/dial"], apiRateLimiter, requireApiToken);
 
 app.use(
   express.json({
@@ -113,7 +123,7 @@ app.post(
 app.use("/api/handoffs", handoffRouter);
 app.use("/api/dial", dialRouter);
 
-app.listen(PORT, () => {
+export const server = app.listen(PORT, () => {
   console.log(`AgentCraftworks (TypeScript) listening on port ${PORT}`);
 });
 

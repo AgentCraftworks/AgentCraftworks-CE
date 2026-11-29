@@ -68,7 +68,12 @@ async function testCreateHandoff(): Promise<void> {
 
   const response = await fetch(`${BASE_URL}/api/handoffs`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(process.env.GH_CE_API_TOKEN
+        ? { Authorization: ["Bearer", process.env.GH_CE_API_TOKEN].join(" ") }
+        : {}),
+    },
     body: JSON.stringify(handoff),
   });
 
