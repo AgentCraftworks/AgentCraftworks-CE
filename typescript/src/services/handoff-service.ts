@@ -355,6 +355,8 @@ export function updateHandoff(
     "task",
     "context",
     "priority",
+    "to_agent",
+    "teams",
     "outputs",
     "blockers",
     "completed_work",
