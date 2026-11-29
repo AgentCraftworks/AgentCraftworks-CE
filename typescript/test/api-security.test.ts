@@ -1,5 +1,7 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 process.env["PORT"] = "0";
@@ -67,6 +69,17 @@ describe("REST API security", () => {
     assert.equal((await request("/api/dial/org/repo", "GET", "Basic abc")).status, 401);
     assert.equal((await request("/api/dial/org/repo", "GET", "Bearer")).status, 401);
     assert.equal((await request("/api/dial/org/repo", "GET", ["Bearer", "wrong"].join(" "))).status, 403);
+    const duplicateStatus = await new Promise<number | undefined>((resolve, reject) => {
+      const req = http.request(`${baseUrl}/api/dial/org/repo`, {
+        headers: ["Host", new URL(baseUrl).host, "Authorization", ["Bearer", "example-test-value"].join(" "), "Authorization", ["Bearer", "wrong"].join(" ")],
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(duplicateStatus, 401);
     process.env["NODE_ENV"] = "development";
     assert.equal((await request("/api/handoffs")).status, 401);
   });
@@ -94,5 +107,13 @@ describe("REST API security", () => {
     assert.equal((await request("/api/handoffs", "GET", ["Bearer", "example-test-value"].join(" "))).status, 429);
     assert.equal((await request("/health")).status, 200);
     assert.equal((await request("/api/webhook", "POST", undefined, "{}")).status, 401);
+    const body = "{}";
+    const signature = "sha256=" + createHmac("sha256", "webhook-test-secret").update(body).digest("hex");
+    const webhook = await fetch(`${baseUrl}/api/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-GitHub-Event": "ping", "X-Hub-Signature-256": signature },
+      body,
+    });
+    assert.equal(webhook.status, 200);
   });
 });
