@@ -41,6 +41,7 @@ services:
       GH_CE_APP_ID: ${GH_CE_APP_ID}
       GH_CE_APP_PRIVATE_KEY: ${GH_CE_APP_PRIVATE_KEY}
       GH_CE_WEBHOOK_SECRET: ${GH_CE_WEBHOOK_SECRET}
+      GH_CE_API_TOKEN: ${GH_CE_API_TOKEN:-}
       NODE_ENV: development
     ports:
       - "3000:3000"
