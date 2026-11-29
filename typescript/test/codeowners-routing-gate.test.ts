@@ -250,6 +250,22 @@ describe("resolveRouting", () => {
     );
   });
 
+  it("only classifies teams from matched CODEOWNERS rules, not comments", async () => {
+    const { octokit } = makeOctokit({
+      codeowners: "# See @testorg/alice\nother/ @testorg/alice\nsrc/ @alice",
+      files: ["src/index.ts"],
+    });
+    const decision = await resolveRouting({
+      octokit,
+      owner: OWNER,
+      repo: REPO,
+      pullNumber: 7,
+      labels: [],
+    });
+    assert.deepEqual(decision.teams, ["alice"]);
+    assert.deepEqual(decision.teamSlugs, []);
+  });
+
   it("no CODEOWNERS match: falls back to label routing", async () => {
     const { octokit } = makeOctokit({
       codeowners: CODEOWNERS_SINGLE,
@@ -371,6 +387,15 @@ describe("loadCodeowners cache", () => {
     await loadCodeowners(octokit, OWNER, REPO);
     await loadCodeowners(octokit, OWNER, "other-repo");
     assert.equal(calls.length, 2);
+  });
+
+  it("passes and caches CODEOWNERS by the pull request base ref", async () => {
+    const { octokit, calls } = makeOctokit({ codeowners: CODEOWNERS_SINGLE });
+    await loadCodeowners(octokit, OWNER, REPO, Date.now(), "main");
+    await loadCodeowners(octokit, OWNER, REPO, Date.now(), "release/1.x");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0]!.params["ref"], "main");
+    assert.equal(calls[1]!.params["ref"], "release/1.x");
   });
 });
 
@@ -515,7 +540,12 @@ describe("handlePullRequestEvent with CODEOWNERS and action gate", () => {
     const denialComment = writes[2]!.params["body"] as string;
     assert.ok(denialComment.includes("blocked 1 action"));
     assert.ok(denialComment.includes("`request_review`"));
-    assert.ok(denialComment.includes(`POST /api/dial/${OWNER}/${REPO}`));
+    assert.ok(
+      denialComment.includes(
+        "an authenticated repository administrator must raise the engagement level",
+      ),
+    );
+    assert.equal(denialComment.includes("/api/dial/"), false);
 
     assert.equal(
       routes.some((r) => r.includes("requested_reviewers")),

@@ -11,6 +11,8 @@ export interface CodeownersRule {
   pattern: string;
   /** Teams/owners associated with this pattern */
   teams: string[];
+  /** Owners declared as `@org/team` on this specific rule */
+  teamSlugs: string[];
   /** Matcher function for testing file paths */
   matcher: (filePath: string) => boolean;
 }
@@ -53,31 +55,26 @@ export function parseCodeowners(
     const owners = ownerParts;
 
     // Strip @org/ prefix if orgName is provided
-    let teams: string[];
-    if (orgName) {
-      const escapedOrg = escapeRegex(orgName);
-      const orgPattern = new RegExp(`^@${escapedOrg}/`);
-      teams = owners
-        .map((o) => o.replace(orgPattern, ""))
-        .filter((t) => t.length > 0);
-    } else {
-      // Strip any @org/ prefix generically, or just the @
-      teams = owners
-        .map((o) => {
-          // @org/team -> team
-          const slashIdx = o.indexOf("/");
-          if (slashIdx >= 0) {
-            return o.slice(slashIdx + 1);
-          }
-          // @team -> team
-          return o.slice(1);
-        })
-        .filter((t) => t.length > 0);
-    }
+    const orgPattern = orgName
+      ? new RegExp(`^@${escapeRegex(orgName)}/`)
+      : null;
+    const parsedOwners = owners
+      .map((owner) => ({
+        name: orgPattern
+          ? owner.replace(orgPattern, "")
+          : owner.includes("/")
+            ? owner.slice(owner.indexOf("/") + 1)
+            : owner.slice(1),
+        isTeam: owner.slice(1).includes("/"),
+      }))
+      .filter((owner) => owner.name.length > 0);
 
     rules.push({
       pattern,
-      teams,
+      teams: parsedOwners.map((owner) => owner.name),
+      teamSlugs: parsedOwners
+        .filter((owner) => owner.isTeam)
+        .map((owner) => owner.name),
       matcher: buildMatcher(pattern),
     });
   }
@@ -119,6 +116,28 @@ export function matchFilesToTeams(
   }
 
   return Array.from(teams);
+}
+
+/**
+ * Match multiple file paths to org-team slugs using the last matching rule.
+ */
+export function matchFilesToTeamSlugs(
+  filePaths: string[],
+  rules: CodeownersRule[],
+): string[] {
+  const teamSlugs = new Set<string>();
+
+  for (const filePath of filePaths) {
+    let matchedRule: CodeownersRule | undefined;
+    for (const rule of rules) {
+      if (rule.matcher(filePath)) matchedRule = rule;
+    }
+    for (const slug of matchedRule?.teamSlugs ?? []) {
+      teamSlugs.add(slug);
+    }
+  }
+
+  return Array.from(teamSlugs);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────────────

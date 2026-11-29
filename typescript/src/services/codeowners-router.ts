@@ -15,6 +15,7 @@
 import {
   parseCodeowners,
   matchFilesToTeams,
+  matchFilesToTeamSlugs,
   type CodeownersRule,
 } from "../utils/codeowners.js";
 import { routeToAgentByLabel } from "./label-router.js";
@@ -45,8 +46,6 @@ export interface RoutingDecision {
 export interface LoadedCodeowners {
   path: string;
   rules: CodeownersRule[];
-  /** Owner names (org prefix stripped) that were written as `@org/team`. */
-  teamSlugs: Set<string>;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────────────
@@ -111,15 +110,16 @@ export async function fetchChangedFiles(
 
 /**
  * Load and parse CODEOWNERS from the first recognised location.
- * Results (including "not found") are cached per repo for 5 minutes.
+ * Results (including "not found") are cached per repo and base ref for 5 minutes.
  */
 export async function loadCodeowners(
   octokit: OctokitLike,
   owner: string,
   repo: string,
   now: number = Date.now(),
+  baseRef?: string,
 ): Promise<LoadedCodeowners | null> {
-  const key = `${owner}/${repo}`;
+  const key = JSON.stringify([owner, repo, baseRef ?? null]);
   const cached = codeownersCache.get(key);
   if (cached && cached.expiresAt > now) {
     return cached.value;
@@ -131,7 +131,7 @@ export async function loadCodeowners(
     try {
       const { data } = await octokit.request(
         "GET /repos/{owner}/{repo}/contents/{path}",
-        { owner, repo, path },
+        { owner, repo, path, ...(baseRef ? { ref: baseRef } : {}) },
       );
       const content = decodeContent(data);
       if (content === null) continue;
@@ -139,7 +139,6 @@ export async function loadCodeowners(
       loaded = {
         path,
         rules: parseCodeowners(content),
-        teamSlugs: extractTeamSlugs(content),
       };
       break;
     } catch (err: unknown) {
@@ -206,17 +205,25 @@ export async function resolveRouting(params: {
   repo: string;
   pullNumber: number;
   labels: Array<{ name: string }>;
+  baseRef?: string;
 }): Promise<RoutingDecision> {
-  const { octokit, owner, repo, pullNumber, labels } = params;
+  const { octokit, owner, repo, pullNumber, labels, baseRef } = params;
   if (!octokit) return decideRouting([], labels);
 
-  const codeowners = await loadCodeowners(octokit, owner, repo);
+  const codeowners = await loadCodeowners(
+    octokit,
+    owner,
+    repo,
+    Date.now(),
+    baseRef,
+  );
   if (!codeowners) return decideRouting([], labels);
 
   const files = await fetchChangedFiles(octokit, owner, repo, pullNumber);
   const teams = matchFilesToTeams(files, codeowners.rules);
+  const teamSlugs = matchFilesToTeamSlugs(files, codeowners.rules);
 
-  return decideRouting(teams, labels, files, codeowners.teamSlugs);
+  return decideRouting(teams, labels, files, new Set(teamSlugs));
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────────────
@@ -233,20 +240,6 @@ function decodeContent(data: unknown): string | null {
   if (typeof file.content !== "string") return null;
   if (file.encoding && file.encoding !== "base64") return file.content;
   return Buffer.from(file.content, "base64").toString("utf-8");
-}
-
-/**
- * Owners written as `@org/team` are GitHub teams; bare `@login` are users.
- * `parseCodeowners` strips both prefixes, so recover the distinction here.
- */
-function extractTeamSlugs(content: string): Set<string> {
-  const slugs = new Set<string>();
-  const re = /(?:^|\s)@[^\s/]+\/([^\s]+)/g;
-  for (const match of content.matchAll(re)) {
-    const slug = match[1];
-    if (slug) slugs.add(slug);
-  }
-  return slugs;
 }
 
 function isNotFound(err: unknown): boolean {

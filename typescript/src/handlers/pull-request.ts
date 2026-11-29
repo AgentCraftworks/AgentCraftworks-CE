@@ -16,6 +16,7 @@ import {
   createHandoff,
   getHandoffByPR,
   abandonHandoff,
+  updateHandoff,
 } from "../services/handoff-service.js";
 import {
   adjustPriorityByLabel,
@@ -46,6 +47,7 @@ import {
 
 interface PullRequestPayload {
   action: string;
+  label?: { name: string };
   pull_request: {
     number: number;
     title: string;
@@ -154,12 +156,22 @@ export async function handlePullRequestEvent(
   }
 
   const existingHandoff = getHandoffByPR(repo.full_name, pr.number);
-  if (existingHandoff && (action === "synchronize" || action === "labeled")) {
+  if (existingHandoff && action === "synchronize") {
     return {
       action,
       handled: true,
-      message: `PR ${action === "labeled" ? "labeled" : "synchronized"} \u2014 existing handoff ${existingHandoff.handoff_id} tracked`,
+      message: `PR synchronized \u2014 existing handoff ${existingHandoff.handoff_id} tracked`,
       handoff_id: existingHandoff.handoff_id,
+    };
+  }
+  if (action === "labeled" && payload.label?.name.startsWith("agent:")) {
+    return {
+      action,
+      handled: true,
+      message: existingHandoff
+        ? `PR labeled \u2014 existing handoff ${existingHandoff.handoff_id} tracked`
+        : "Handler routing label added \u2014 no handoff to update",
+      ...(existingHandoff ? { handoff_id: existingHandoff.handoff_id } : {}),
     };
   }
 
@@ -178,6 +190,7 @@ export async function handlePullRequestEvent(
       repo: repo.name,
       pullNumber: pr.number,
       labels,
+      baseRef: pr.base.ref,
     });
   } catch (error: unknown) {
     log({
@@ -192,41 +205,52 @@ export async function handlePullRequestEvent(
       repo: repo.name,
       pullNumber: pr.number,
       labels,
+      baseRef: pr.base.ref,
     });
   }
 
   const targetAgent = routing.agents[0]!;
   const priority = adjustPriorityByLabel(labels, "medium");
   const isAccessibilityReview = hasAccessibilityReviewLabel(labels);
-
-  const handoff = createHandoff(
-    {
-      task: `Review PR #${pr.number}: ${pr.title}`,
-      to_agent: targetAgent,
-      context: `PR by ${pr.user.login} targeting ${pr.base.ref} from ${pr.head.ref}`,
-      priority,
-    },
-    {
-      issue_number: pr.number,
-      repository_full_name: repo.full_name,
-      from_agent: "@pull-request-handler",
+  const handoffData = {
+    task: `Review PR #${pr.number}: ${pr.title}`,
+    to_agent: targetAgent,
+    context: `PR by ${pr.user.login} targeting ${pr.base.ref} from ${pr.head.ref}`,
+    priority,
+  };
+  const handoffMetadata = {
+    author: pr.user.login,
+    headSha: pr.head.sha,
+    baseRef: pr.base.ref,
+    labels: labels.map((l) => l.name),
+    isAccessibilityReview,
+    routing: {
+      source: routing.source,
       teams: routing.teams,
-      additional: {
-        installationId,
-        author: pr.user.login,
-        headSha: pr.head.sha,
-        baseRef: pr.base.ref,
-        labels: labels.map((l) => l.name),
-        isAccessibilityReview,
-        routing: {
-          source: routing.source,
-          teams: routing.teams,
-          agents: routing.agents,
-          fileCount: routing.files.length,
-        },
-      },
+      agents: routing.agents,
+      fileCount: routing.files.length,
     },
-  );
+  };
+  const handoff =
+    existingHandoff
+      ? updateHandoff(existingHandoff.handoff_id, {
+          ...handoffData,
+          teams: routing.teams,
+          metadata: { ...existingHandoff.metadata, ...handoffMetadata },
+        }) ?? existingHandoff
+      : createHandoff(
+          handoffData,
+          {
+            issue_number: pr.number,
+            repository_full_name: repo.full_name,
+            from_agent: "@pull-request-handler",
+            teams: routing.teams,
+            additional: {
+              installationId,
+              ...handoffMetadata,
+            },
+          },
+        );
 
   log({
     msg: "pr routed",
@@ -253,7 +277,9 @@ export async function handlePullRequestEvent(
   return {
     action,
     handled: true,
-    message: `Handoff created for PR #${pr.number}`,
+    message: existingHandoff
+      ? `Handoff ${handoff.handoff_id} updated for PR #${pr.number}`
+      : `Handoff created for PR #${pr.number}`,
     handoff_id: handoff.handoff_id,
     routing: {
       teams: routing.teams,

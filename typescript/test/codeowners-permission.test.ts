@@ -38,6 +38,7 @@ src/backend/ @org/backend-team @org/security
     const rules = parseCodeowners(content, "org");
     assert.equal(rules.length, 3);
     assert.deepEqual(rules[0]!.teams, ["code-reviewer"]);
+    assert.deepEqual(rules[0]!.teamSlugs, ["code-reviewer"]);
     assert.deepEqual(rules[1]!.teams, ["frontend-team"]);
     assert.deepEqual(rules[2]!.teams, ["backend-team", "security"]);
   });
@@ -107,6 +108,7 @@ src/backend/ @org/backend-team @org/security
     const rules = parseCodeowners(content);
     assert.ok(rules[0]!.teams.includes("team-a"));
     assert.ok(rules[0]!.teams.includes("solo-user"));
+    assert.deepEqual(rules[0]!.teamSlugs, ["team-a"]);
   });
 });
 

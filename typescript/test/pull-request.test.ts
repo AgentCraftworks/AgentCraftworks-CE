@@ -127,7 +127,11 @@ describe("handlePullRequestEvent", () => {
     // Create a pre-existing handoff
     const existing = createHandoff(
       { task: "Review PR #42", to: "@code-reviewer" },
-      { repository_full_name: "testorg/testrepo", issue_number: 42 },
+      {
+        repository_full_name: "testorg/testrepo",
+        issue_number: 42,
+        teams: ["old-team"],
+      },
     );
 
     const payload = makePrPayload({ action: "synchronize" });
@@ -155,18 +159,55 @@ describe("handlePullRequestEvent", () => {
     assert.ok(result.message.includes("Ignored"));
   });
 
-  it("should treat labeled as actionable and track an existing handoff", async () => {
+  it("should update an existing handoff when a routing label is added", async () => {
     const existing = createHandoff(
       { task: "Review PR #42", to: "@code-reviewer" },
       { repository_full_name: "testorg/testrepo", issue_number: 42 },
     );
 
-    const payload = makePrPayload({ action: "labeled" });
+    const payload = makePrPayload({
+      action: "labeled",
+      label: { name: "docs-review" },
+      pull_request: {
+        number: 42,
+        title: "Add new feature",
+        user: { login: "dev-user" },
+        head: { ref: "feature/new-thing", sha: "abc123" },
+        base: { ref: "main" },
+        draft: false,
+        labels: [{ name: "docs-review" }],
+      },
+    });
     const result = await handlePullRequestEvent(payload as never);
 
     assert.equal(result.handled, true);
     assert.equal(result.handoff_id, existing.handoff_id);
+    assert.ok(result.message.includes("updated"));
+    const updated = getHandoff(existing.handoff_id);
+    assert.ok(updated);
+    assert.equal(updated.to_agent, "@docs-reviewer");
+    assert.deepEqual(updated.teams, []);
+    const routing = updated.metadata["routing"] as Record<string, unknown>;
+    assert.equal(routing["source"], "labels");
+  });
+
+  it("should ignore the handler's own agent label event", async () => {
+    const existing = createHandoff(
+      { task: "Review PR #42", to: "@code-reviewer" },
+      { repository_full_name: "testorg/testrepo", issue_number: 42 },
+    );
+
+    const result = await handlePullRequestEvent(
+      makePrPayload({
+        action: "labeled",
+        label: { name: "agent:code-reviewer" },
+      }) as never,
+    );
+
+    assert.equal(result.handled, true);
+    assert.equal(result.handoff_id, existing.handoff_id);
     assert.ok(result.message.includes("existing handoff"));
+    assert.equal(getHandoff(existing.handoff_id)?.to_agent, "@code-reviewer");
   });
 
   it("should report label routing source when no GitHub client is available", async () => {
