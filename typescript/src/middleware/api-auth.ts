@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 
 export function requireApiToken(
@@ -32,9 +32,9 @@ export function requireApiToken(
     return;
   }
 
-  const expected = createHash("sha256").update(token).digest();
-  const supplied = createHash("sha256").update(parts[1]).digest();
-  if (!timingSafeEqual(expected, supplied)) {
+  const expected = Buffer.from(token);
+  const supplied = Buffer.from(parts[1]);
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }

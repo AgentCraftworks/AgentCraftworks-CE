@@ -308,6 +308,11 @@ restart or create a new revision. The identity needs permission to read the
 secret. Provisioning with the current Bicep template does not configure this
 variable and may overwrite the manual setting, so verify and restore it after
 reprovisioning. Until it is configured, production REST requests fail closed.
+The `azd` post-deployment smoke test creates a handoff, so it also needs
+`GH_CE_API_TOKEN` in the environment running `azd`, with the same value as
+the Container App secret. On an initial deployment, configure the Container
+App secret after provisioning, then rerun the smoke test or deployment with
+the token available; the first post-deployment smoke test fails until then.
 
 ### What Gets Deployed
 

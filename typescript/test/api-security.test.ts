@@ -69,6 +69,7 @@ describe("REST API security", () => {
     assert.equal((await request("/api/dial/org/repo", "GET", "Basic abc")).status, 401);
     assert.equal((await request("/api/dial/org/repo", "GET", "Bearer")).status, 401);
     assert.equal((await request("/api/dial/org/repo", "GET", ["Bearer", "wrong"].join(" "))).status, 403);
+    assert.equal((await request("/api/dial/org/repo", "GET", ["Bearer", "x".repeat("example-test-value".length)].join(" "))).status, 403);
     const duplicateStatus = await new Promise<number | undefined>((resolve, reject) => {
       const req = http.request(`${baseUrl}/api/dial/org/repo`, {
         headers: ["Host", new URL(baseUrl).host, "Authorization", ["Bearer", "example-test-value"].join(" "), "Authorization", ["Bearer", "wrong"].join(" ")],
