@@ -35,8 +35,6 @@ AgentCraftworks Community Edition supports teams across multiple SDLC phases, fr
 - Enforce productized promotion flow (`feature/* -> staging -> main`)
 - Operate production repos with explicit governance and incident-aware workflows
 
-See `docs/SDLC_LIFECYCLE_STRATEGY.md` for the lifecycle model and phased policy/infrastructure guidance.
-
 ```
 Pull Request / Push Event
          ↓
@@ -199,10 +197,7 @@ See the **[Fork & Rename Guide](FORKING.md)** for the workflows to disable on a 
 - [Quick Start](#quick-start)
 - [Deployment Guide](DEPLOYMENT.md)
 - [Fork & Rename Guide](FORKING.md)
-- [Agent Engagement Levels Reference](docs/architecture.md#agent-engagement-levels-reference)
 - [MCP Tool Reference](#3-mcp-compatible)
-- [Architecture Overview](docs/architecture.md)
-- [SDLC Lifecycle Strategy](docs/SDLC_LIFECYCLE_STRATEGY.md)
 - [Accessibility Capability](docs/accessibility.md)
 - [Contributing Guide](CONTRIBUTING.md)
 
