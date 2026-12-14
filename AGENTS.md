@@ -497,3 +497,10 @@ Before making significant changes:
 - "Should I update agent instruction files with this lesson?"
 
 <!-- ORG-STANDARD:END -->
+
+## Public documentation boundary (this repository)
+
+This repository is public. Keep its documentation to the README, license, contributing guide, deployment and forking guides, and getting-started material.
+
+- Don't add architecture internals, workflow inventories, strategy, roadmaps, or `docs/futures/` plans here. They live in the private `AgentCraftworks` repository under `docs/community-edition/` (see #334).
+- The org-standard `docs/futures/` rule above applies to that private location for this project.

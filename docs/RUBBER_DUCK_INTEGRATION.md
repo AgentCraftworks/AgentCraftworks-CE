@@ -3,7 +3,7 @@
 > **Date**: April 2026  
 > **Status**: CURRENT  
 > **Edition**: Community Edition (CE) — open-source (MIT)  
-> **Related**: [architecture.md (CE)](./architecture.md) · [GitHub Copilot Rubber Duck](https://github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/)
+> **Related**: [GitHub Copilot Rubber Duck](https://github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/)
 
 ---
 
@@ -165,5 +165,4 @@ Each review file records:
 
 - [Full Rubber Duck Integration Guide](https://agentcraftworks.com/docs/rubber-duck) (Pro/Enterprise)
 - [GitHub Copilot Rubber Duck Blog Post](https://github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/)
-- [Engagement Levels](./architecture.md)
 - [Contributing to AgentCraftworks CE](../CONTRIBUTING.md)
